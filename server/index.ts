@@ -12275,7 +12275,7 @@ const handleRequest = async (req: IncomingMessage, res: ServerResponse) => {
     return json(res, 400, { error: "invalid request URL" });
   }
   const path = url.pathname;
-  if (localOnlyRoute(path)) return json(res, 403, { error: "本机版已关闭此云端功能", code: "OMB_LOCAL_ONLY" });
+  if (localOnlyRoute(path)) return json(res, 403, { error: "此版本已关闭官方托管功能", code: "OMB_LOCAL_ONLY" });
   const method = req.method ?? "GET"; cloudPower?.arrived(path, req.headers); // a Cloud home's first request after a wake: what woke it
   let m: RegExpMatchArray | null = null;
   let releaseWorkspaceRequest: (() => void) | undefined;

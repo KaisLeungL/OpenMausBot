@@ -1,40 +1,38 @@
 import { Socket } from "node:net";
+import { domainToASCII } from "node:url";
 
-const loopback = new Set(["127.0.0.1", "localhost", "::1", "[::1]"]);
-const network = new Set(["http:", "https:", "ws:", "wss:"]);
-const localResources = new Set(["about:", "blob:", "data:", "file:", "devtools:", "chrome:", "chrome-extension:"]);
+const services = [
+  "openmausbot.com", "mausbot.com", "mausbot.cloud", "mausbot.si", "mausbot.page",
+  "omb-cloud-staging.fly.dev", "openmausbot-composio.milindsoni201.workers.dev", "i.posthog.com",
+];
 
-export function localResource(input) {
-  try {
-    const url = new URL(input);
-    if (localResources.has(url.protocol)) return true;
-    return network.has(url.protocol) && loopback.has(url.hostname);
-  } catch { return false; }
+export function blockedServiceHost(value) {
+  if (typeof value !== "string") return false;
+  const host = domainToASCII(value).toLowerCase().replace(/\.+$/, "");
+  return services.some(domain => host === domain || host.endsWith("." + domain))
+    || /^omb-(?:c|u|t)-[a-z0-9-]+\.fly\.dev$/.test(host);
 }
 
-function localConnection(args) {
-  const [options, host] = Array.isArray(args[0]) ? args[0] : args;
-  if (options && typeof options === "object") {
-    if (options.path && options.port === undefined) return true;
-    return loopback.has(options.host ?? options.hostname ?? "localhost");
-  }
-  if (typeof options === "string" && !/^\d+$/.test(options)) return true;
-  return host === undefined || typeof host === "function" || loopback.has(host);
+export function blockedServiceUrl(input) {
+  try { return blockedServiceHost(new URL(input).hostname); }
+  catch { return false; }
 }
 
-const blocked = () => Object.assign(new Error("本机版禁止访问外部网络。请使用本机服务。"), { code: "OMB_LOCAL_ONLY" });
+const blocked = () => Object.assign(new Error("此版本已停用 OpenMausBot 托管服务和产品统计。"), { code: "OMB_SERVICE_DISABLED" });
 
-/** 只约束本进程的标准网络接口。原生扩展和外部程序还需要操作系统隔离。 */
-export function installLocalNetwork() {
+/** 请求入口阻止把凭据交给已停用的服务。连接层同时覆盖标准 TCP、WebSocket 和直接重定向。 */
+export function installServiceGuard() {
   const connect = Socket.prototype.connect;
   Socket.prototype.connect = function (...args) {
-    if (localConnection(args)) return connect.apply(this, args);
+    const [options, host] = Array.isArray(args[0]) ? args[0] : args;
+    const target = typeof options === "object" ? options?.host ?? options?.hostname : host;
+    if (!blockedServiceHost(target)) return connect.apply(this, args);
     queueMicrotask(() => this.destroy(blocked()));
     return this;
   };
   const request = globalThis.fetch;
   globalThis.fetch = async function (input, init) {
-    if (!localResource(input?.url ?? input)) throw blocked();
+    if (blockedServiceUrl(input?.url ?? input)) throw blocked();
     return request.call(globalThis, input, init);
   };
 }

@@ -16,7 +16,7 @@ for (const dir of ["dist", "dist-server", "electron"]) {
   console.log(dir, count, "份脚本和页面通过检查");
 }
 for (const page of ["index", "rail", "point"]) {
-  assert(readFileSync("dist/" + page + ".html", "utf8").includes("connect-src 'self'"));
+  assert(readFileSync("dist/" + page + ".html", "utf8").includes("connect-src 'self' wss: https:;"));
 }
 for (const entry of ["enterprise", "prepare-cloudflared.js", "tunnel-guardian.js", "network-connector.js", "cloud-home-start.js",
   "cloud-backup-db-snapshot.js", "cloud-sync-walk.worker.js", "meetings/meetbot.js"]) {

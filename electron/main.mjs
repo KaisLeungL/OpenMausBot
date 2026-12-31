@@ -1052,7 +1052,7 @@ async function startServerOn(port, dataDir = runningDataDir ?? startupEnvironmen
   });
   const childEnv = {
     // The parent owns the data-dir lease; a child only validates it, so fallback-port children never replace it.
-    ...process.env, ...desktopDataDirLease.utilityServerLeaseEnvironment(),
+    ...process.env, ...systemProxy.latest(), ...desktopDataDirLease.utilityServerLeaseEnvironment(),
     OMB_DATA_DIR: dataDir,
     // Fail-closed until this process sends the private connection; never a descriptor inherited from the shell.
     OMB_DESKTOP_PARENT: "1",
@@ -1064,6 +1064,7 @@ async function startServerOn(port, dataDir = runningDataDir ?? startupEnvironmen
     OMB_PORT: String(port),
     OMB_APP_VERSION: app.getVersion(),
     OMB_USER_DATA: app.getPath("userData"), OMB_HOST_LOCALE: app.isReady() ? app.getSystemLocale() : "", // a Mac or Windows app has no LANG
+    ...(secureCredentials.composioApiKey ? { COMPOSIO_API_KEY: secureCredentials.composioApiKey } : {}),
     OMB_CREDENTIAL_STORE: credentialStoreUnavailable ? "unavailable" : "ok",
     ...workspaceCredentialEnv(secureCredentials), ...boatSignInEnv(secureCredentials, app.isPackaged), ...mcpSignInKey.env(),
   };

@@ -1,8 +1,8 @@
 /** 只拒绝需要托管服务的路由。会话验证、配对和本地权限仍由原路由处理。 */
 const disabled = new Set([
-  "cloud", "sync", "published-pages", "published-apps", "phone-push", "bug-reports", "grok-link", "cloudflare",
-  "app-triggers", "connectors/composio-sign-in", "connectors/composio-users", "shared-computers",
-  "internal/devs", "updates/engines", "updates/server", "updates/clis",
+  "cloud", "sync", "published-pages", "phone-push", "bug-reports", "grok-link", "cloudflare",
+  "app-triggers", "shared-computers",
+  "internal/devs", "updates/server",
 ]);
 
 export function localOnlyRoute(path: string): boolean {

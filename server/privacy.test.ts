@@ -6,7 +6,7 @@ import { bindPrivacy, carriedOptOut, currentPrivacy, ENGINE_TELEMETRY_OPT_OUT, u
 
 afterEach(() => bindPrivacy(() => ({})));
 
-describe("本机版不可开启上报", () => {
+describe("联网运行时也不可开启上报", () => {
   it.each([undefined, {}, { offTheGrid: false, usageData: true, dailyCheckin: true }])("不接受旧授权 %o", (privacy) => {
     const env = { OMB_OFF_THE_GRID: "0", OMB_TELEMETRY: "1", OMB_DAILY_CHECKIN: "1" };
     bindPrivacy(() => ({ privacy }));

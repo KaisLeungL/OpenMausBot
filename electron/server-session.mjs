@@ -1,4 +1,4 @@
-import { localResource } from "./local-network.mjs";
+import { blockedServiceUrl } from "./local-network.mjs";
 // How this app's Electron sessions and listeners meet the local OpenMausBot server. The server treats the app window
 // as its owner only by a header the default session adds; no other session (desktop viewers, VM panes) may reach the
 // server at all; and the server learns every port this app listens on, so its bots' browsers never reach them.
@@ -33,7 +33,7 @@ export function targetsServer(url, serverPort) {
  * JavaScript, on http: and ws: alike, so a shell using curl cannot impersonate the person at the desktop.
  */
 export function installServerSessions({ app, defaultSession, serverPort, ownerToken }) {
-  defaultSession.webRequest.onBeforeRequest((details, callback) => callback({ cancel: !localResource(details.url) }));
+  defaultSession.webRequest.onBeforeRequest((details, callback) => callback({ cancel: blockedServiceUrl(details.url) }));
   defaultSession.webRequest.onBeforeSendHeaders((details, callback) => {
     const token = ownerToken();
     let owns = false;
@@ -46,7 +46,7 @@ export function installServerSessions({ app, defaultSession, serverPort, ownerTo
   });
   app.on("session-created", (created) => {
     if (created === defaultSession) return;
-    created.webRequest.onBeforeRequest((details, callback) => callback({ cancel: !localResource(details.url) || targetsServer(details.url, serverPort()) }));
+    created.webRequest.onBeforeRequest((details, callback) => callback({ cancel: blockedServiceUrl(details.url) || targetsServer(details.url, serverPort()) }));
   });
 }
 

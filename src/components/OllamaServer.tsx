@@ -12,6 +12,7 @@ import { OllamaStatusLine } from "./OllamaStatusLine";
 
 /** Ollama ignores the key; the server's add-server route still asks for one. */
 const PLACEHOLDER_KEY = "ollama";
+const DOWNLOAD_URL = "https://ollama.com/download";
 
 export const ollamaBaseUrl = (origin: string) => `${origin.replace(/\/+$/, "")}/v1`;
 const sameBase = (a: string | undefined, b: string) => a?.trim().replace(/\/+$/, "") === b;
@@ -32,12 +33,6 @@ export function OllamaServer({ visible }: { visible: boolean }) {
 
   const check = useCallback((url: string) => {
     const request = ++latest.current;
-    if (url && !/^https?:\/\/(?:127\.0\.0\.1|localhost|\[::1\])(?::\d{1,5})?\/?$/i.test(url)) {
-      setStatus(null);
-      setChecking(false);
-      setError("只允许使用本机回环地址，例如 http://127.0.0.1:11434");
-      return;
-    }
     setChecking(true);
     setError(null);
     void api<{ status: OllamaStatus }>(`/api/instances/ollama${url ? `?url=${encodeURIComponent(url)}` : ""}`)
@@ -96,6 +91,9 @@ export function OllamaServer({ visible }: { visible: boolean }) {
           ? <p className="flex items-center gap-1.5 text-[12px] leading-4 text-ink-secondary"><Loader2 size={12} className="animate-spin" aria-hidden="true" />{t("ollama.checking")}</p>
           : status && <OllamaStatusLine status={status} />}
       </div>
+      {!checking && status?.state === "not-running" && (
+        <a href={DOWNLOAD_URL} target="_blank" rel="noopener noreferrer" className="mt-1 inline-block text-[12px] font-medium text-accent-text hover:underline">{t("ollama.download")}</a>
+      )}
       <div className="mt-2 flex flex-col gap-1.5">
         <input
           type="url"
@@ -108,7 +106,7 @@ export function OllamaServer({ visible }: { visible: boolean }) {
           disabled={busy}
           className={KEY_FIELD}
         />
-        <p className="text-[12px] leading-4 text-ink-secondary">默认连接本机 11434 端口。使用其他本机端口时，请填写完整地址。</p>
+        <p className="text-[12px] leading-4 text-ink-secondary">{t("ollama.addressHint")}</p>
         <div className="flex flex-wrap items-center justify-end gap-2">
           <button type="button" onClick={add} disabled={!canAdd} className="ui-button">
             {busy ? t("ollama.adding") : t("ollama.add")}

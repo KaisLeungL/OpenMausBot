@@ -129,5 +129,10 @@ export function updateRouteDeps(where: {
   clis?: CliUpdates;
   hold?: RestartHold;
 }): UpdateCheckRouteDeps {
-  return { check: serverUpdateChecker(where), ...(where.hold ? { hold: where.hold } : {}) };
+  const engines = where.engines ? { ...where.engines, activeTurns: where.activeTurns, desktopManaged: where.desktopManaged } : undefined;
+  const clis = where.managed ? undefined : where.clis;
+  return {
+    check: serverUpdateChecker(where), actor: where.actor,
+    ...(engines ? { engines } : {}), ...(clis ? { clis } : {}), ...(where.hold ? { hold: where.hold } : {}),
+  };
 }

@@ -72,7 +72,9 @@ function localBank(): string | null {
 
 /** Empty for an explicitly keyless loopback bank, null when unavailable. */
 export function activeHindsightKey(settings: Settings): string | null {
-  return settings?.enabled === true && !settings.key?.trim() && localBank() ? "" : null;
+  const key = settings?.key?.trim();
+  if (process.env.OMB_HINDSIGHT_LOCAL_URL !== undefined) return settings?.enabled === true && !key && localBank() ? "" : null;
+  return settings?.enabled === true && key && !keyRejected(hindsightApi(), key) ? key : null;
 }
 
 /** How to call Hindsight now, or null while it is off, has no key, or the key was refused. Replacing the built-in memory only counts while Hindsight itself is usable. */
@@ -84,7 +86,7 @@ export function hindsightUse(settings: Settings): HindsightUse | null {
 export function hindsightStatus(settings: Settings): HindsightStatus {
   const key = settings?.key?.trim();
   return {
-    enabled: activeHindsightKey(settings) !== null,
+    enabled: settings?.enabled === true,
     ...(localBank() && !key ? { configured: true as const } : {}),
     ...(settings?.replaceMemory === true ? { replacesMemory: true as const } : {}),
     ...(settings?.bank === "shared" ? { bank: "shared" as const } : {}),
@@ -93,8 +95,9 @@ export function hindsightStatus(settings: Settings): HindsightStatus {
 }
 
 async function call(key: string, path: string, init: { method: "GET" | "POST"; body?: unknown }, ms: number, fetchImpl: Fetch): Promise<Response> {
-  const endpoint = localBank();
-  if (!endpoint || key) throw new Error("Invalid Hindsight server credentials");
+  const local = process.env.OMB_HINDSIGHT_LOCAL_URL !== undefined;
+  const endpoint = local ? localBank() : hindsightApi();
+  if (!endpoint || (local ? Boolean(key) : !key)) throw new Error("Invalid Hindsight server credentials");
   const response = await fetchImpl(`${endpoint}${path}`, {
     method: init.method,
     headers: { ...(key && { authorization: `Bearer ${key}` }), accept: "application/json", ...(init.body === undefined ? {} : { "content-type": "application/json" }) },

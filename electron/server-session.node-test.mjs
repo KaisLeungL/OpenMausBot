@@ -59,7 +59,11 @@ test("no session but the app window's may reach the server, in any spelling of t
   }
   created(defaultSession);
   assert.equal(await request(defaultSession, "http://127.0.0.1:" + SERVER_PORT + "/api/bots"), false);
-  for (const url of ["https://desktop.example/vnc.html", "http://10.0.0.5:8799/"]) {
+  for (const url of ["https://desktop.example/vnc.html", "http://10.0.0.5:8799/", "wss://api.example.com/stream"]) {
+    assert.equal(await request(viewer, url), false);
+    assert.equal(await request(defaultSession, url), false);
+  }
+  for (const url of ["https://cloud.openmausbot.com/account", "https://mcp.mausbot.com", "https://us.i.posthog.com/"]) {
     assert.equal(await request(viewer, url), true);
     assert.equal(await request(defaultSession, url), true);
   }

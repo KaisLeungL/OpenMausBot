@@ -26,7 +26,7 @@ afterEach(async () => {
   await removeTempDir(home);
 });
 
-it.each(SERVERS)("%s 配置下不发送统计或获取远程资源", async (_name, env) => {
+it.each(SERVERS)("%s 配置下空闲启动不发送统计或请求托管服务", async (_name, env) => {
   home = mkdtempSync(join(tmpdir(), "omb-test-server-contacts-"));
   const asked = join(home, "asked.txt");
   const port = await freePortBlock([0, 1]);
@@ -59,7 +59,9 @@ it.each(SERVERS)("%s 配置下不发送统计或获取远程资源", async (_nam
   const updates = await (await get("updates/check?fresh=1")).json();
   expect(updates).toMatchObject({ available: false });
   expect(updates).not.toHaveProperty("command");
-  for (const path of ["cloud/plan", "sync", "published-pages", "internal/devs/report", "bug-reports", "updates/engines", "app-triggers", "connectors/composio-users"]) {
+  expect(await (await get("connectors/composio-users")).json()).toMatchObject({ available: false });
+  expect((await get("published-apps")).status).toBe(200);
+  for (const path of ["cloud/plan", "sync", "published-pages", "internal/devs/report", "bug-reports", "updates/server", "app-triggers", "phone-push"]) {
     expect((await get(path)).status).toBe(403);
   }
   // 覆盖打包服务第一次延迟刷新所处的时间窗口。
