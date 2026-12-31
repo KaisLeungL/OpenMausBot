@@ -1,7 +1,5 @@
 import { useCallback, useEffect, useRef, useState, type KeyboardEvent as ReactKeyboardEvent } from "react";
 import { setEmailGateDone, track } from "@/lib/analytics";
-import { offTheGrid, settleAnalyticsChoice, usageDataForcedBy, usageDataOn } from "@/lib/usage-data";
-import { saveUsageData } from "@/lib/privacy-switches";
 import { firstReplyPending } from "@/lib/corner-popup";
 import { chiefFor, createChiefPatch, meetsMausBot, myDefaultBot, stageIntro, useViewerEmail } from "@/lib/default-bot";
 import { skipWhatsNew } from "@/lib/notices";
@@ -63,8 +61,6 @@ export function WelcomeFlow({ onDone, embedded = false, hosted = false, deferred
   const sawConnect = useRef(false);
   const fresh = deferred || (!hosted && !state.config?.onboarding?.completedAt && state.firstReply !== false
     && meetsMausBot(state.bots, myDefaultBot(state.bots, viewer)));
-  // Ticked, unless this page or the server already turned it off: showing the welcome again never undoes an opt-out.
-  const [usageData, setUsageData] = useState(() => usageDataOn());
   const settled = state.hydrated && viewer !== undefined && (hosted || state.instances.length > 0);
   if (settled && screen === null) {
     const ready = state.instances.find(aiReadyForChat);
@@ -99,9 +95,6 @@ export function WelcomeFlow({ onDone, embedded = false, hosted = false, deferred
       onDone(room ?? myDefaultBot(state.bots, viewer)?.id ?? null);
       return;
     }
-    // Every way out keeps an answer: the box's where it was shown, else the choice so far.
-    if (sawConnect.current && !usageDataForcedBy() && !offTheGrid()) void saveUsageData(usageData, true).then((config) => { if (config) dispatch({ type: "configStatus", config }); }, () => {});
-    else settleAnalyticsChoice();
     track("onboarding_completed", { reason, at: sawConnect.current ? "meet" : "chat", replay: false });
     setEmailGateDone("submitted");
     if (!embedded) markWelcomeFinished();
@@ -119,7 +112,7 @@ export function WelcomeFlow({ onDone, embedded = false, hosted = false, deferred
     const patch = firstRunPatch(state.config?.onboarding, new Date(), hints);
     void api<ConfigStatus>("/api/config", { method: "PUT", body: JSON.stringify(patch), signal: AbortSignal.timeout(10_000) })
       .then((config) => dispatch({ type: "configStatus", config }), () => {});
-  }, [settled, deferred, fresh, usageData, embedded, hosted, state.bots, state.config, state.firstReply, state.instances, viewer, dispatch, onDone]);
+  }, [settled, deferred, fresh, embedded, hosted, state.bots, state.config, state.firstReply, state.instances, viewer, dispatch, onDone]);
 
   useEffect(() => {
     if (screen === "chat") finish("completed");
@@ -137,7 +130,7 @@ export function WelcomeFlow({ onDone, embedded = false, hosted = false, deferred
   }, [fresh, finish]);
   const later = useCallback(() => finish("skipped"), [finish]);
 
-  // Escape sets up later; Enter on the screen itself presses its first sign-in.
+  // Esc 稍后设置，Enter 选择已就绪的本机模型。
   const onKeyDown = (event: ReactKeyboardEvent<HTMLDivElement>) => {
     if (screen === "goals") {
       if (event.key === "Escape") root.current?.querySelector<HTMLButtonElement>("[data-goal-skip]")?.click();
@@ -171,7 +164,7 @@ export function WelcomeFlow({ onDone, embedded = false, hosted = false, deferred
       className={embedded ? "relative h-full w-full overflow-y-auto bg-app outline-none" : "welcome-screen fixed inset-0 z-50 overflow-y-auto bg-app outline-none"}
     >
       {screen === "goals" && provider && <GoalPicker instance={provider} onStarted={(id) => finish("completed", id)} onSkip={() => finish("completed")} />}
-      {screen === "connect" && <FirstAiScreen onConnected={connected} onLater={later} usageData={usageDataForcedBy() || offTheGrid() ? null : usageData} onUsageData={setUsageData} />}
+      {screen === "connect" && <FirstAiScreen onConnected={connected} onLater={later} />}
     </div>
   );
 }

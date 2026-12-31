@@ -1,6 +1,5 @@
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { emailGateDone } from "@/lib/analytics";
-import { analyticsOnboardingPassed } from "@/lib/usage-data";
 import { GOAL_DEFERRED, GOAL_FINISHED, hintSeen, hostedMember, welcomeDue, type WelcomeViewer } from "@/lib/onboarding";
 import { sameFields, useStoreDispatch, useStoreSelector } from "@/state/store-select";
 import { SharedWorkspaceHint } from "./SharedWorkspaceHint";
@@ -23,10 +22,6 @@ export function WelcomeGate({ viewer }: { viewer: WelcomeViewer | null }) {
   const [dismissed, setDismissed] = useState(false);
   const [finishedLater, setFinishedLater] = useState(false);
   const remoteClient = window.ogb?.remoteClient?.active === true;
-  // No welcome here, or one already finished: nothing waits for its usage-data question.
-  const passed = Boolean(viewer && state.config) && (hostedMember(viewer!) || !welcomeDue(state.config, {
-    remoteClient, legacyDone: emailGateDone(), hosted: viewer!.hosted, canSave: viewer!.canSave, cloudHome: viewer!.cloudHome }));
-  useEffect(() => { if (passed) analyticsOnboardingPassed(); }, [passed]);
   if (!viewer) return null;
   if (hostedMember(viewer)) {
     return remoteClient ? null : (

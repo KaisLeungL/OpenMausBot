@@ -231,7 +231,7 @@ let backgroundTimer: ReturnType<typeof setInterval> | undefined;
 
 /** A sleeping machine's timers pause; the on-demand refresh covers the picker when it wakes. */
 export function startModelManifestRefresh(): void {
-  if (backgroundTimer) return;
+  if (backgroundTimer || modelManifest().fetchDisabled) return;
   afterLaunchSettles(() => modelManifest().refreshInBackground()); // a download, after the desktop window is in use
   backgroundTimer = setInterval(() => modelManifest().refreshInBackground(), MANIFEST_TTL_MS);
   backgroundTimer.unref();

@@ -1,5 +1,4 @@
-import { useState } from "react";
-import { bundledLogo, faviconUrl, inkMark, lightTile, tileColour, type AppIconCard } from "@/lib/app-marks";
+import { bundledLogo, inkMark, lightTile, tileColour, type AppIconCard } from "@/lib/app-marks";
 import type { AppLogo } from "@/lib/app-logos";
 import { cn } from "@/lib/cn";
 
@@ -16,12 +15,7 @@ export interface ToolkitCard {
 
 export type IconCard = Pick<ToolkitCard, "logo" | "domain" | "label"> & { slug?: string | null };
 
-/** The remote pictures an app's icon may try, in order: none when its mark ships with the app. They load whatever the
- * privacy switches say. */
-export function remoteIconSources(card: IconCard): string[] {
-  if (bundledLogo(card)) return [];
-  return [card.logo, card.domain ? faviconUrl(card.domain) : null].filter((src): src is string => Boolean(src));
-}
+export function remoteIconSources(_card: IconCard): string[] { return []; }
 
 export function AppMark({ logo, className }: { logo: AppLogo; className?: string }) {
   const ink = inkMark(logo);
@@ -42,16 +36,8 @@ export function LetterTile({ card, className }: { card: AppIconCard; className?:
   );
 }
 
-/** An app's own mark when it ships with the app; else its logo, then its site's favicon; else its initial on a tile in
- * its colour. */
 export function ServiceIcon({ card, className = "size-11" }: { card: IconCard; className?: string }) {
   const logo = bundledLogo(card);
-  const sources = remoteIconSources(card);
-  const [failed, setFailed] = useState(0);
   if (logo) return <AppMark logo={logo} className={cn("rounded-xl", className)} />;
-  const src = sources[failed];
-  if (src) {
-    return <img src={src} alt="" loading="lazy" referrerPolicy="no-referrer" className={cn("rounded-xl object-contain", className)} onError={() => setFailed((count) => count + 1)} />;
-  }
   return <LetterTile card={card} className={cn("rounded-xl text-[15px]", className)} />;
 }

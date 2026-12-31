@@ -21,7 +21,6 @@ const MAX_ATTEMPTS = 2_000;
 let state = EMPTY;
 const listeners = new Set<() => void>();
 let started = false;
-let loading: Promise<void> | null = null;
 
 function set(next: AppTriggerState): void {
   state = next;
@@ -45,12 +44,9 @@ export function applyAppTriggerFrame(frame: ServerFrame): void {
   }
 }
 
-export function loadAppTriggers(): Promise<void> {
-  loading ??= api<AppTriggersSnapshot>("/api/app-triggers")
-    .then(applyAppTriggerSnapshot)
-    .catch(() => {})
-    .finally(() => { loading = null; });
-  return loading;
+/** 本机版保留本地定时任务和 Webhook，不订阅第三方应用事件。 */
+export async function loadAppTriggers(): Promise<void> {
+  set({ ...EMPTY, loaded: true });
 }
 
 function start(): void {

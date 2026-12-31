@@ -38,7 +38,6 @@ import { callPageTool, PAGE_TOOL_NAMES } from "./agents-pages-tools.ts";
 import { callHomeWidgetTool, HOME_WIDGET_TOOL_NAMES } from "./agents-home-widget-tools.ts";
 import { callShareTool, SHARE_TOOL_NAMES } from "./agents-share-tool.ts";
 import { callPersonTool, PERSON_TOOL_NAMES } from "./agents-person-tools.ts";
-import { callDevsTool, DEVS_TOOL_NAMES } from "./agents-devs-tools.ts";
 
 export interface ToolCallContext {
   botId: string;
@@ -234,7 +233,7 @@ export async function callTool(called: string, input: Json, context: ToolCallCon
   if (HOME_WIDGET_TOOL_NAMES.has(name)) return callHomeWidgetTool(name, args, context);
   if (SHARE_TOOL_NAMES.has(name)) return callShareTool(args, context);
   if (PERSON_TOOL_NAMES.has(name)) return callPersonTool(name, args, context);
-  if (DEVS_TOOL_NAMES.has(name)) return callDevsTool(name, args, context);
+  if (name === "report_bug") return { text: "本机版已禁用向开发者发送报告。", isError: true };
   if (TRIGGER_TOOL_NAMES.has(name)) return callTriggerTool(name, args, context);
   if (WAIT_TOOL_NAMES.has(name)) return callWaitTool(name, args, context); if (CHECK_BACK_TOOL_NAMES.has(name)) return callCheckBackTool(args, context); if (BOARD_TOOL_NAMES.has(name)) return callBoardTool(name, args, context);
   if (name === USAGE_LIMITS_TOOL) return callUsageLimitsTool(context, args);

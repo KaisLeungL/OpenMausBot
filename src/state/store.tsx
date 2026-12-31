@@ -1495,11 +1495,9 @@ function reduceApp(state: AppState, action: Action): AppState {
       };
     }
     case "openCloudAdd":
-      return { ...state, cloudAdd: state.cloudAdd ?? { source: action.source, ...(action.cue && { cue: action.cue }), ...(action.signIn ? { signIn: true as const } : {}) }, cloudHowTo: false };
     case "closeCloudAdd":
-      return state.cloudAdd ? { ...state, cloudAdd: null } : state;
     case "cloudHowTo":
-      return state.cloudHowTo === action.open ? state : { ...state, cloudHowTo: action.open };
+      return state;
     case "toggleTour": {
       const open = action.open ?? !state.tourOpen;
       return { ...state, tourOpen: open, appSettingsOpen: open ? false : state.appSettingsOpen };

@@ -74,7 +74,7 @@ export function makeCodeCommand(environment: EnvironmentDescriptor | null, where
   if (install === "docker") return "docker compose exec omb openmausbot pair";
   if (install === "podman-service") return "podman exec -it openmausbot openmausbot pair";
   const port = where?.protocol === "http:" && isPrivateHost(where.hostname) && where.port && where.port !== "8799" ? ` --port ${where.port}` : "";
-  return `${install === "source" ? "pnpm omb" : "npx openmausbot"} pair${port}`;
+  return "node dist-server/pair-cli.js" + port;
 }
 
 /** The link opens the phone app, so only a phone or tablet is offered it. A tablet asking for desktop sites says

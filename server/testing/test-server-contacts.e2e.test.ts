@@ -7,20 +7,16 @@ import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { afterEach, expect, it } from "vitest";
 
-import { DAILY_CHECKIN_FILE } from "../daily-checkin.ts";
 import { removeTempDir, waitForExit } from "./cleanup.ts";
 import { freePortBlock } from "./ports.ts";
 
+const DAILY_CHECKIN_FILE = "daily-checkin.json";
+const packed = process.env.OMB_VERIFY_PACKED === "1";
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..", "..");
-// The public files the sources ask for too: the model list, and the newest Codex version where this machine has Codex.
-const MODEL_LIST = "raw.githubusercontent.com";
-const CODEX_RELEASE = "registry.npmjs.org";
 const SERVERS: Array<[string, Record<string, string>]> = [
-  ["a self-hosted server", {}],
-  ["a personal Cloud", {
-    OMB_CLOUD_ROLE: "home", OMB_CLOUD_MACHINE_ID: "5c9e3d2f-0b8a-4f7e-9d6c-2b3c4d5e6f70", OMB_CLOUD_ADMIN_URL: "https://cloud.example.test",
-    OMB_CLOUD_BOOTSTRAP_SECRET: "x".repeat(43), OMB_PUBLIC_URL: "https://omb-u-0a1b2c3d4e5f.homes.example",
-  }],
+  ["默认", {}],
+  ["旧环境反向开启", { OMB_TELEMETRY: "1", OMB_OFF_THE_GRID: "0", OMB_DAILY_CHECKIN: "1", OMB_PHONE_PUSH: "1",
+    OMB_DISABLE_ANNOUNCEMENTS: "0", OMB_DISABLE_MODEL_MANIFEST_FETCH: "0", OMB_COMPOSIO_BROKER: "on" }],
 ];
 
 let child: ChildProcess | undefined;
@@ -30,7 +26,7 @@ afterEach(async () => {
   await removeTempDir(home);
 });
 
-it.each(SERVERS)("%s asks for public files and nothing else", async (_name, env) => {
+it.each(SERVERS)("%s 配置下不发送统计或获取远程资源", async (_name, env) => {
   home = mkdtempSync(join(tmpdir(), "omb-test-server-contacts-"));
   const asked = join(home, "asked.txt");
   const port = await freePortBlock([0, 1]);
@@ -44,14 +40,30 @@ it.each(SERVERS)("%s asks for public files and nothing else", async (_name, env)
       appendFileSync(${JSON.stringify(asked)}, url + "\\n");
       return new Response("offline fixture", { status: 503 });
     };`)}`;
-  child = spawn(process.execPath, ["--import", offline, join(ROOT, "server", "index.ts")], {
+  child = spawn(process.execPath, ["--import", offline, packed ? join(ROOT, "dist-server", "index.js") : join(ROOT, "server", "index.ts")], {
     cwd: ROOT, stdio: "ignore",
     env: { PATH: process.env.PATH, HOME: home, USERPROFILE: home, OMB_DATA_DIR: home, OMB_PORT: String(port), OMB_WEBHOOK_PORT: String(port + 1), ...env },
   });
   await expect.poll(async () => (await fetch(`${url}/api/health`).catch(() => null))?.ok, { timeout: 30_000 }).toBe(true);
-  await fetch(`${url}/api/config`);
-  const hosts = () => [...new Set(existsSync(asked) ? readFileSync(asked, "utf8").trim().split("\n").map((line) => new URL(line).host) : [])];
-  await expect.poll(hosts, { timeout: 10_000 }).toContain(MODEL_LIST);
-  expect(hosts().filter((host) => host !== MODEL_LIST && host !== CODEX_RELEASE)).toEqual([]);
+  const get = (path: string) => fetch(url + "/api/" + path);
+  const privacy = { offTheGrid: false, usageData: true, dailyCheckin: true };
+  const change = await fetch(url + "/api/config", {
+    method: "PATCH", headers: { "content-type": "application/json", origin: url }, body: JSON.stringify({ privacy }),
+  });
+  expect(change.status).toBe(200);
+  for (let i = 0; i < 2; i++) {
+    const config = await (await get("config")).json() as { privacy: object };
+    expect(config.privacy).toMatchObject({ offTheGrid: true, usageData: false, dailyCheckin: false });
+  }
+  expect((await get("announcements")).ok).toBe(true);
+  const updates = await (await get("updates/check?fresh=1")).json();
+  expect(updates).toMatchObject({ available: false });
+  expect(updates).not.toHaveProperty("command");
+  for (const path of ["cloud/plan", "sync", "published-pages", "internal/devs/report", "bug-reports", "updates/engines", "app-triggers", "connectors/composio-users"]) {
+    expect((await get(path)).status).toBe(403);
+  }
+  // 覆盖打包服务第一次延迟刷新所处的时间窗口。
+  if (packed) await new Promise(resolve => setTimeout(resolve, 65_000));
+  expect(existsSync(asked) ? readFileSync(asked, "utf8") : "").toBe("");
   expect(existsSync(join(home, DAILY_CHECKIN_FILE))).toBe(false);
-}, 60_000);
+}, packed ? 120_000 : 60_000);

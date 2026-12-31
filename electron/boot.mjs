@@ -1,3 +1,4 @@
+import "./local-desktop.mjs";
 // The desktop app's entry (package.json "main"): Node's compile cache for this process first (main-compile-cache.mjs),
 // then the app itself. main.mjs is one static module graph, compiled as it loads, so the cache must be on before it.
 import module from "node:module";

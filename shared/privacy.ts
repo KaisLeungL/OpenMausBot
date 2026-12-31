@@ -1,19 +1,9 @@
-// MausBot's privacy switches, as config.json keeps them and GET /api/config reports them (docs/analytics.md): Off the
-// grid over the two detailed ones.
-
 /** The server's environment variable that turned a switch off for the server and every page of it. */
 export type UsageDataForcedBy = "OMB_TELEMETRY" | "DO_NOT_TRACK";
 export type DailyCheckinForcedBy = "OMB_DAILY_CHECKIN";
 export type OffTheGridForcedBy = "OMB_OFF_THE_GRID";
 
-/**
- * GET /api/config `privacy`. `usageData`: "Share usage data": page events, the desktop's launch events, @devs feedback
- * and the engines' own telemetry. Website icons follow neither switch. `dailyCheckin`: the one anonymous check-in a
- * day. Each is the value in force, after `…ForcedBy`, which is present only while the server's environment holds it off.
- * `offTheGrid`: MausBot sends nothing about the person; both detailed switches are then in force as off, while their own
- * kept choices (`usageDataChoice`, `dailyCheckinChoice`) stay as they were, to come back when it is turned off again. The
- * three are absent from servers older than Off the grid.
- */
+/** 保留原有 GET /api/config 协议。本机版不读取旧统计授权。 */
 export interface PrivacyStatus {
   offTheGrid?: boolean;
   offTheGridForcedBy?: OffTheGridForcedBy;
@@ -25,7 +15,7 @@ export interface PrivacyStatus {
   dailyCheckinForcedBy?: DailyCheckinForcedBy;
 }
 
-/** config.json `privacy`: absent means on, and Off the grid absent means off. */
+/** 兼容旧工作区的 privacy 字段。 */
 export interface PrivacyConfig {
   offTheGrid?: boolean;
   usageData?: boolean;
@@ -57,19 +47,11 @@ export function offTheGridForcedBy(env: Env): OffTheGridForcedBy | undefined {
   return onValue(env.OMB_OFF_THE_GRID) ? "OMB_OFF_THE_GRID" : undefined;
 }
 
-export function privacyStatus(config: PrivacyConfig | undefined, env: Env): PrivacyStatus {
-  const usageForced = usageDataForcedBy(env), checkinForced = dailyCheckinForcedBy(env), gridForced = offTheGridForcedBy(env);
-  const offTheGrid = Boolean(gridForced) || config?.offTheGrid === true;
-  const usageDataChoice = config?.usageData !== false, dailyCheckinChoice = config?.dailyCheckin !== false;
+export function privacyStatus(_config: PrivacyConfig | undefined, _env: Env): PrivacyStatus {
   return {
-    offTheGrid,
-    ...(gridForced ? { offTheGridForcedBy: gridForced } : {}),
-    usageDataChoice,
-    dailyCheckinChoice,
-    usageData: !offTheGrid && !usageForced && usageDataChoice,
-    ...(usageForced ? { usageDataForcedBy: usageForced } : {}),
-    dailyCheckin: !offTheGrid && !checkinForced && dailyCheckinChoice,
-    ...(checkinForced ? { dailyCheckinForcedBy: checkinForced } : {}),
+    offTheGrid: true, offTheGridForcedBy: "OMB_OFF_THE_GRID",
+    usageDataChoice: false, dailyCheckinChoice: false,
+    usageData: false, dailyCheckin: false,
   };
 }
 

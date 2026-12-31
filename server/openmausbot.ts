@@ -1,3 +1,4 @@
+import "../electron/local-bootstrap.mjs";
 import { endQuietlyOnClosedPipe, exitAfterFlush } from "./exit.ts";
 import { loadFailure } from "./old-node.mjs";
 
@@ -5,6 +6,9 @@ endQuietlyOnClosedPipe();
 
 /** Imports only what this command needs, apart from running it: a failure in here is about loading, never about the command. */
 async function load(argv: readonly string[]): Promise<() => number | Promise<number>> {
+  if (argv.some(arg => /^--(?:relay|tunnel|domain|tailscale|lan|public-url|host|bind)(?:=|$)/.test(arg))) {
+    return () => { console.error("本机版仅支持本机回环地址，远程访问已停用。"); return 1; };
+  }
   // The shell asks this on every Tab, so it loads only what answers it.
   if (argv[0] === "__complete") {
     const { answerTab } = await import("./headless/complete.ts");

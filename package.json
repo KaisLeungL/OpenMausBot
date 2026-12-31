@@ -21,6 +21,9 @@
   },
   "packageManager": "pnpm@10.33.0",
   "scripts": {
+    "build:local": "tsc -p packages/mausbot-sdk/tsconfig.json && tsc -p tsconfig.server.build.json && tsc -p tsconfig.json && node scripts/bundle-server.mjs && vite build && node scripts/check-local-build.mjs",
+    "verify:local": "node scripts/check-local-build.mjs && node --test electron/local-network.node-test.mjs electron/server-session.node-test.mjs electron/desktop-prefs.node-test.mjs && OMB_VERIFY_PACKED=1 vitest run --retry=0 server/testing/test-server-contacts.e2e.test.ts server/devs-reports.e2e.test.ts",
+    "start:local": "sh scripts/start-local.sh",
     "clean": "node scripts/clean.mjs",
     "prepare": "node scripts/install-git-hooks.mjs",
     "lint": "oxlint --deny-warnings .",
@@ -152,7 +155,6 @@
     "ogg-opus-decoder": "1.7.5",
     "papaparse": "^5.7.0",
     "pdfjs-dist": "4.10.38",
-    "posthog-js": "^1.415.6",
     "psychoscript": "0.12.0",
     "qrcode-terminal": "0.12.0",
     "qrcode.react": "^4.2.0",

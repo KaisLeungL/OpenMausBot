@@ -8,13 +8,11 @@ import { APP_LOGOS } from "@/lib/app-logos";
 import { APP_SITES } from "../../shared/app-sites";
 
 type Module = typeof import("./ServiceIcon");
-type Usage = typeof import("@/lib/usage-data");
-let icon: Module, usage: Usage, root: Root, host: HTMLElement;
+let icon: Module, root: Root, host: HTMLElement;
 
 beforeEach(async () => {
   vi.resetModules();
   localStorage.clear();
-  usage = await import("@/lib/usage-data");
   icon = await import("./ServiceIcon");
   host = document.createElement("div");
   document.body.append(host);
@@ -27,11 +25,9 @@ const UNKNOWN = { slug: "acmecrm", label: "Acme CRM", logo: "https://logos.compo
 
 describe("an app's icon", () => {
   it("draws a known app's own mark, with no request, whatever the switch says", () => {
-    usage.serverPrivacyArrived({ usageData: true, dailyCheckin: true });
     show({ slug: "gmail", label: "Gmail", logo: "https://logos.composio.dev/api/gmail", domain: "gmail.com" });
     expect(host.querySelector("[data-app-mark] path")?.getAttribute("fill")).toBe("#EA4335");
     expect(host.querySelector("img")).toBeNull();
-    act(() => usage.serverPrivacyArrived({ usageData: false, dailyCheckin: true }));
     expect(host.querySelector("[data-app-mark]")).not.toBeNull();
   });
 
@@ -46,30 +42,14 @@ describe("an app's icon", () => {
     expect(host.querySelector("[data-app-mark]")).not.toBeNull();
   });
 
-  it("fetches an unknown app's logo, then its favicon, then shows a letter tile in the app's colour", () => {
+  it("陌生应用直接使用本地字母图标", () => {
     show(UNKNOWN);
-    expect(host.querySelector("img")?.getAttribute("src")).toBe(UNKNOWN.logo);
-    act(() => host.querySelector("img")!.dispatchEvent(new Event("error")));
-    expect(host.querySelector("img")?.getAttribute("src")).toBe("https://www.google.com/s2/favicons?domain=acme.example&sz=64");
-    act(() => host.querySelector("img")!.dispatchEvent(new Event("error")));
     expect(host.querySelector("img")).toBeNull();
     const tile = host.querySelector<HTMLElement>("[data-letter-tile]")!;
     expect(tile.textContent).toBe("A");
     expect(tile.style.backgroundColor).not.toBe("");
   });
 
-  it("fetches it whatever the privacy switches say", () => {
-    const logo = () => host.querySelector("img")?.getAttribute("src");
-    show(UNKNOWN);
-    expect(logo(), "before the server's settings arrive").toBe(UNKNOWN.logo);
-    act(() => usage.serverPrivacyArrived({ usageData: true, dailyCheckin: true }));
-    act(() => { void usage.setLocalUsageChoice(false); });
-    expect(logo(), "usage data off").toBe(UNKNOWN.logo);
-    act(() => usage.serverPrivacyArrived({ usageData: false, usageDataForcedBy: "OMB_TELEMETRY", dailyCheckin: true }));
-    expect(logo(), "forced off by the server").toBe(UNKNOWN.logo);
-    act(() => usage.serverPrivacyArrived({ offTheGrid: true, usageDataChoice: true, dailyCheckinChoice: true, usageData: false, dailyCheckin: false }));
-    expect(logo(), "Off the grid").toBe(UNKNOWN.logo);
-  });
 
   it("gives a known app with no vendored mark its brand colour", () => {
     expect(tileColour({ slug: "slack", label: "Slack" })).toBe("4A154B");

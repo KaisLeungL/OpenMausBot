@@ -26,7 +26,7 @@ import { cloudSignedTimestamp } from "./cloud-clock.ts";
 import { cloudHomeConfiguration } from "./cloud-home.ts";
 import { BOOT_CLOUD_SECRETS } from "./cloud-secrets-boot.ts";
 import { DATA_DIR } from "./config.ts";
-import { labelledCloudSignature } from "./devs-report-send.ts";
+import { labelledCloudSignature } from "./cloud-signature.ts";
 import type { UserErrorKey } from "./user-errors.ts";
 
 export const GOOGLE_SIGN_IN_CONFIG_PATH = "/api/google-sign-in";

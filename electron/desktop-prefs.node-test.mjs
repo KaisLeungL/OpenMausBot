@@ -43,7 +43,7 @@ test("What's new and the Grok Bot move are the notices a page can record; seen a
   let saved = null;
   const writes = [];
   const prefs = createDesktopPrefs({ read: () => saved, write: value => { writes.push(value); saved = structuredClone(value); } });
-  assert.deepEqual(prefs.seen(), []); assert.equal(prefs.analytics(), null);
+  assert.deepEqual(prefs.seen(), []); assert.equal(prefs.analytics(), false);
   for (const id of ["other-notice", "__proto__", "", 42]) prefs.markSeen(id);
   assert.equal(writes.length, 0, "nothing a page names outside the list is written");
   prefs.markSeen(POPUP); prefs.markSeen(POPUP);
@@ -54,7 +54,7 @@ test("What's new and the Grok Bot move are the notices a page can record; seen a
   const restarted = createDesktopPrefs({ read: () => saved, write: value => { saved = value; } });
   assert.deepEqual(restarted.seen(), [POPUP, GROK]); assert.equal(restarted.analytics(), false);
   restarted.setAnalytics("yes"); assert.equal(restarted.analytics(), false, "only true turns it on");
-  restarted.setAnalytics(true); assert.equal(restarted.analytics(), true);
+  restarted.setAnalytics(true); assert.equal(restarted.analytics(), false);
 
   const broken = createDesktopPrefs({ read: () => { throw new Error("unreadable"); }, write: () => { throw new Error("read-only disk"); } });
   assert.deepEqual(broken.seen(), []);
@@ -63,7 +63,7 @@ test("What's new and the Grok Bot move are the notices a page can record; seen a
   assert.equal(broken.analytics(), false);
   for (const record of ["nonsense", [POPUP], { seen: "all", shown: [], analytics: "off" }, { seen: [POPUP, "<b>"], shown: { [POPUP]: "today" } }]) {
     const prefs = createDesktopPrefs({ read: () => record, write: () => {} });
-    assert.equal(prefs.analytics(), null, JSON.stringify(record));
+    assert.equal(prefs.analytics(), false, JSON.stringify(record));
     assert.ok(prefs.seen().every(id => id === POPUP), JSON.stringify(record));
   }
 });
@@ -99,7 +99,7 @@ test("a write that fails leaves the last whole record on disk, analytics opt-out
   const dir = mkdtempSync(path.join(tmpdir(), "desktop-prefs-"));
   try {
     const file = path.join(dir, "desktop-prefs.json");
-    createDesktopPrefs(jsonFile(file)).setAnalytics(false);
+    jsonFile(file).write({ seen: [], analytics: false });
     assert.deepEqual(JSON.parse(readFileSync(file, "utf8")), { seen: [], analytics: false });
     // As a full disk or a file-size limit does: the file is opened and emptied, then the write fails.
     const full = { ...fs, writeFileSync: target => { fs.writeFileSync(target, ""); throw Object.assign(new Error("file too large"), { code: "EFBIG" }); } };
@@ -177,85 +177,21 @@ test("every desktop has What's new still to show, whatever This computer's welco
   }
 });
 
-test("the analytics switch is This computer's page's to set; a server's page in the window is told only that it is off", async () => {
-  const main = desktopMain();
-  for (const page of ["local", "cloud", "server", null]) assert.equal(main.read(page), null, String(page));
-  await main.ask("desktop-analytics:set", "local", false);
-  assert.equal(main.read("local"), false);
-  assert.equal(main.read("cloud"), false, "My Cloud's page starts with analytics off");
-  assert.equal(main.read("server"), false);
-  assert.equal(main.read(null), null, "a page outside this desktop's window is told nothing");
-  for (const page of ["cloud", "server"]) assert.throws(() => main.ask("desktop-analytics:set", page, true), /only available/);
-  assert.equal(main.read("local"), false);
+test("本机版不恢复旧统计选择、不创建或返回匿名标识", async () => {
+  const old = { analytics: true, analyticsId: "a".repeat(32), checkinId: "b".repeat(32) };
+  const main = desktopMain({ record: old });
   await main.ask("desktop-analytics:set", "local", true);
-  assert.equal(main.read("local"), true);
-  assert.equal(main.read("cloud"), null, "a server's page never learns it is on");
-  assert.equal(main.read("server"), null);
-  const broken = desktopMain({ page: () => { throw new Error("Object has been destroyed"); } });
-  assert.equal(broken.read("local"), null);
-});
-
-test("the analytics id is made once, kept across restarts, and deleted when the switch goes off; the check-in's id and day stay", () => {
-  let saved = null;
-  const open = () => createDesktopPrefs({ read: () => saved, write: value => { saved = structuredClone(value); } });
-  const first = open();
-  assert.equal(saved, null, "nothing is made until something is to be sent");
-  const id = first.analyticsId();
-  assert.match(id, /^[A-Za-z0-9_-]{32}$/);
-  assert.equal(first.analyticsId(), id);
-  assert.notEqual(id, first.installId(), "never the id the product-updates question knows this computer by");
-  const checkin = first.checkinId();
-  assert.notEqual(checkin, id, "the check-in has an id of its own");
-  first.setActiveDay("2026-11-29"); first.setActiveDay("not a day");
-  assert.equal(open().analyticsId(), id, "the same after a restart");
-  assert.deepEqual([open().checkinId(), open().activeDay()], [checkin, "2026-11-29"]);
-  first.setAnalytics(true);
-  assert.equal(open().analyticsId(), id, "turning it on keeps the id");
-
-  first.setAnalytics(false);
-  assert.deepEqual([saved.analytics, "analyticsId" in saved, saved.checkinId, saved.activeDay], [false, false, checkin, "2026-11-29"], "only the analytics id is deleted");
-  assert.equal(typeof saved.installId, "string", "nothing else is touched");
-  for (const prefs of [first, open()]) assert.equal(prefs.analyticsId(), null);
-  assert.equal("analyticsId" in saved, false, "none is made while it is off");
-  saved = { analytics: false, analyticsId: id };
-  assert.equal(open().analyticsId(), null, "a file that still names one is not believed");
-
-  saved = { analytics: false };
-  const again = open();
-  again.setAnalytics(true);
-  assert.notEqual(again.analyticsId(), id, "on again is a new id");
-
-  saved = { checkinId: checkin, activeDay: "2026-11-29", language: "de" };
-  const off = open();
-  off.forgetCheckin();
-  assert.deepEqual(saved, { seen: [], language: "de" }, "the check-in turned off deletes its id and its day");
-  assert.notEqual(off.checkinId(), checkin, "on again is a new id");
-});
-
-test("only this computer's own page is told the analytics id; none is made for another page, with the switch off or in a silenced run", async () => {
-  const main = desktopMain();
-  for (const page of ["cloud", "server", null]) assert.equal(main.id(page), null, String(page));
-  assert.equal(main.saved(), null, "asking from another page makes no id");
-  const id = main.id("local");
-  assert.match(id, /^[A-Za-z0-9_-]{32}$/);
-  assert.equal(main.id("local"), id);
-  for (const page of ["cloud", "server", null]) assert.equal(main.id(page), null, String(page));
-  await main.ask("desktop-analytics:set", "local", false);
-  assert.equal(main.id("local"), null);
-  assert.equal("analyticsId" in main.saved(), false);
-  const silent = desktopMain({ silenced: () => true });
-  assert.equal(silent.id("local"), null);
-  assert.equal(silent.saved(), null);
-});
-
-test("a run that sends no analytics reads as switched off on every page of the window, whatever choice is kept", async () => {
-  for (const record of [null, { analytics: true }]) {
-    const main = desktopMain({ record, silenced: () => true });
-    for (const page of ["local", "cloud", "server"]) assert.equal(main.read(page), false, `${JSON.stringify(record)} ${page}`);
-    assert.equal(main.read(null), null, "a page outside this desktop's window is told nothing");
-    assert.deepEqual(main.saved(), record, "nothing is written: the kept choice holds for a run that does send");
+  for (const page of ["local", "cloud", "server"]) {
+    assert.equal(main.read(page), false);
+    assert.equal(main.id(page), null);
   }
-  assert.equal(desktopMain({ record: { analytics: true }, silenced: () => false }).read("local"), true);
+  assert.equal(main.read(null), null);
+  for (const page of ["cloud", "server"]) assert.throws(() => main.ask("desktop-analytics:set", page, true), /only available/);
+  const prefs = createDesktopPrefs({ read: () => old, write: () => assert.fail("不应写入统计数据") });
+  prefs.setAnalytics(true);
+  assert.equal(prefs.analytics(), false);
+  assert.equal(prefs.analyticsId(), null);
+  assert.equal(prefs.checkinId(), null);
 });
 
 test("the app language picked on any page of the window is the one every page reads, and it outlives a restart", async () => {
@@ -517,15 +453,10 @@ test("the window draws its own frame until the person turns it off, and the choi
   assert.equal(createDesktopPrefs({ read: () => ({ windowFrame: "no" }), write: () => {} }).windowFrame(), true);
 });
 
-test("updates install automatically until the person turns it off, and the choice survives a restart", () => {
-  let saved = null, writes = 0;
-  const prefs = createDesktopPrefs({ read: () => saved, write: value => { saved = structuredClone(value); writes++; } });
-  assert.equal(prefs.autoUpdates(), true);
+test("旧偏好和后续设置都不会启用自动更新", () => {
+  const prefs = createDesktopPrefs({ read: () => ({ autoUpdates: true }), write: () => assert.fail("不会保存更新开关") });
   prefs.setAutoUpdates(true);
-  assert.equal(writes, 0, "turning on what is on writes nothing");
-  prefs.setAutoUpdates(false);
-  assert.equal(createDesktopPrefs({ read: () => saved, write: () => {} }).autoUpdates(), false);
-  assert.equal(createDesktopPrefs({ read: () => ({ autoUpdates: "no" }), write: () => {} }).autoUpdates(), true, "only false turns it off");
+  assert.equal(prefs.autoUpdates(), false);
 });
 
 test("Settings reads and changes the window's frame on any page of the window; on Windows the change waits for a restart", async () => {

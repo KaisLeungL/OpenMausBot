@@ -1,5 +1,4 @@
-import { CliUpdatesProvider } from "./components/CliUpdateState";
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { ChevronLeft, Loader2, Menu } from "lucide-react";
 import { CLOUD_LINK_SETTINGS, openBot, StoreProvider } from "@/state/store";
 import { useStoreRef } from "@/state/store-ref";
@@ -9,19 +8,15 @@ import { useShowThreads } from "@/lib/thread-preferences";
 import { useWelcomeViewer } from "@/components/onboarding/welcome-viewer";
 import { PageViewerContext } from "@/lib/cloud-sign-in";
 import {
-  LazyAppNotices, LazyCliUpdateCorner, LazyConversationShareDialogs, LazyFirstConversationTour, LazyGuidedTour,
+  LazyConversationShareDialogs, LazyFirstConversationTour, LazyGuidedTour,
   LazyMausBotWelcome, LazyPublishTemplateHost, LazyTeamFirstRun, LazyWelcomeGate,
 } from "@/components/lazy-overlays";
 import { NewBotNameHost } from "@/components/NewBotName";
-import { CloudTimeZoneSync } from "@/components/CloudTimeZone";
 import { cloudSignInDue, noEnginesDue, spotlightsQuiet, workedEarlier, type WelcomeViewer } from "@/lib/onboarding";
 import { LiveCallHost } from "@/components/LiveCallHost";
 import { ThreadRefsProvider } from "@/components/ThreadRefs";
-import { initAnalytics } from "@/lib/analytics";
-import { serverPrivacyArrived } from "@/lib/usage-data";
 import { useAutomationsSeenOnLeave } from "@/lib/use-automations-seen";
 import { useAppLoadSignal } from "@/lib/app-load";
-import { cloudAccountBridge, openCloudOnWeb } from "@/lib/cloud-add-web";
 import { parseComputerHelp } from "@/lib/computer-control";
 import { viewerClosedRelease } from "@/components/computer-takeover";
 import { Sidebar } from "@/components/Sidebar";
@@ -38,7 +33,7 @@ import { PHONE_LAYOUT, SIDEBAR_AND_BOT_PANEL_FIT, SIDEBAR_AND_NARROW_PANEL_FIT, 
 import { anySidePanel, panelsMovingSidebar, sidebarFoldsForPanel, sidePanelFloats, type OpenSidePanels } from "@/lib/sidebar-fold";
 import { preloadConnectedApps } from "@/lib/connected-apps";
 import {
-  ActivityPanel, AnnouncementsPage, BotSettingsDialog, CloudAddDialog, ComputerPanel, FilesView, InboxPanel, InspectorPanel, KeyboardShortcutsModal, LocalVmWorkspace,
+  ActivityPanel, AnnouncementsPage, BotSettingsDialog, ComputerPanel, FilesView, InboxPanel, InspectorPanel, KeyboardShortcutsModal, LocalVmWorkspace,
   PluginsPanel, preloadScreens, PublishedAppsPage, RemoteAgentSettingsPanel, SkillBurgersPage, SkillsFinderPage, RemoteDesktopPanel, RoomPanel, SettingsModal, TeamFilesPage, TeamMapPage, TriggersPage,
 } from "@/components/lazy-screens";
 import {
@@ -52,7 +47,6 @@ import { closeFilePreview, previewHoldsChatSide, useFilePreview } from "@/lib/fi
 import { WorkspaceBackupRecovery } from "@/components/WorkspaceBackupRecovery";
 import { NotificationRail, NotificationsPanel } from "@/components/NotificationsPanel";
 import { useNotificationFeed } from "@/lib/notification-preferences";
-import { UpdateBanner } from "@/components/UpdateBanner";
 import { CliLoginCard } from "@/components/CliLoginCard";
 import { ExtensionLoginCard } from "@/components/ExtensionLoginCard";
 import { AppGrantNotice } from "@/components/AppGrantPrompt";
@@ -71,7 +65,6 @@ import { useTeamPresence } from "@/state/team-presence";
 import { closeInbox, inboxVersion, useInboxLoader, useInboxPanel, useInboxReady } from "@/state/inbox";
 import { RailFootRelay } from "@/components/RailFoot";
 import { NewLocalFromMenu } from "@/components/PlaceAddSheet";
-import { CloudHowTo } from "@/components/CloudHowTo";
 import { DesktopCapabilitiesProvider, useCaptionChrome, useDesktopCapabilities, WindowDragStrip, windowFramed } from "@/components/DesktopCapabilities";
 import { WindowCaptionButtons } from "@/components/WindowCaptionButtons";
 import { WindowFrameBar } from "@/components/WindowFrameBar";
@@ -102,7 +95,6 @@ import { useRememberedSidePanel } from "@/hooks/use-remembered-side-panel";
 import { closeSidePanels } from "@/lib/page-open";
 import { phoneBackStep, phoneBackSteps } from "@/lib/phone-back";
 import { useDesktopNotificationOpens, useExternalChatLinks } from "@/hooks/use-external-chat-links"; import { useNewBotFromOtherPlace } from "@/lib/places-together"; import { isPlaceId } from "@/lib/place-chat"; import { PlaceChatKeeper } from "@/components/PlacedBotMenu"; import { PlacedBotPanel } from "@/components/PlacedBotPanel";
-import { useUsageSnapshot } from "@/hooks/use-usage-snapshot";
 import { useReadShownChatOnFocus } from "@/hooks/use-read-shown-chat";
 import { usePresence } from "@/hooks/use-presence"; import { useFeature } from "@/lib/use-feature";
 import { ChatNotice } from "@/components/ChatErrorBanner";
@@ -112,7 +104,6 @@ import { useSessionEnded } from "@/lib/session-ended";
 import { PairPage } from "./pair/PairPage";
 import { AppPreviewPanel } from "@/components/published-apps/AppPreviewPanel";
 import { FilePreviewPanel } from "@/components/FilePreviewPanel";
-import { refreshPublishedApps } from "@/lib/own-published-apps";
 import { serverFetch } from "@/lib/relay-server";
 import { followUnsentSender } from "@/lib/unsent-sender";
 import { replaceUrl } from "@/lib/replace-url";
@@ -122,7 +113,7 @@ function Shell({ viewer }: { viewer: WelcomeViewer | null }) {
   const store = useStoreRef();
   const dispatch = store.dispatch;
   const {
-    config, bots, groups, notifications, forkPanel, hydrated, connected, cloudAdd,
+    config, bots, groups, notifications, forkPanel, hydrated, connected,
     activeView, directPeer, selectedId, newChat, pluginsOpen, settingsOpen, notificationsOpen,
     computerOpen, inspectorOpen, activityOpen, routinesFocus, instances,
     shortcutsOpen, webPanelId, appSettingsOpen, notice, skillsFinder,
@@ -134,7 +125,6 @@ function Shell({ viewer }: { viewer: WelcomeViewer | null }) {
     forkPanel: s.forkPanel,
     hydrated: s.hydrated,
     connected: s.connected,
-    cloudAdd: s.cloudAdd,
     activeView: s.activeView, directPeer: s.directPeer,
     skillsFinder: s.skillsFinder,
     selectedId: s.selectedId,
@@ -161,7 +151,6 @@ function Shell({ viewer }: { viewer: WelcomeViewer | null }) {
   const needsYou = needsYouVersion(bots, groups, notifications);
   useTeamPeopleLoader(config, needsYou);
   useInboxLoader(`${inboxVersion(bots) ?? ""}|${needsYou}`);
-  useEffect(() => { refreshPublishedApps(); }, []);
   const inboxReady = useInboxReady();
   const inboxPanel = useInboxPanel();
   const inboxShown = inboxPanel.open && (shell || inboxReady);
@@ -227,15 +216,6 @@ function Shell({ viewer }: { viewer: WelcomeViewer | null }) {
   usePresence({ hydrated, language: config?.language, read: store.state }, dispatch);
   usePageLanguage(effectiveLanguage(useLanguageChoice(), config?.language), true);
   const [paletteOpen, setPaletteOpen] = useState(false);
-  // Stays mounted once opened: a Cloud bought in it can arrive after the sheet is closed.
-  const cloudAddOpened = useRef(false);
-  cloudAddOpened.current ||= Boolean(cloudAdd && cloudAccountBridge());
-  // A layout effect runs inside the tap that asked, so a browser lets it open a tab.
-  useLayoutEffect(() => {
-    if (!cloudAdd || cloudAccountBridge()) return;
-    openCloudOnWeb(cloudAdd, { cloudHome: config?.cloudHome === true, teamCloudPage: config?.team?.cloudPage });
-    dispatch({ type: "closeCloudAdd" });
-  }, [cloudAdd]);
   const [localVmWorkspaceBotId, setLocalVmWorkspaceBotId] = useState<string | null>(null);
   const menuButtonRef = useRef<HTMLButtonElement>(null);
   const previousViewRef = useRef(activeView);
@@ -395,7 +375,6 @@ function Shell({ viewer }: { viewer: WelcomeViewer | null }) {
     if (!connected) return;
     void preloadConnectedApps(false, true).catch(() => {}); // a background read: a reconnect is nobody using a Cloud home
   }, [connected]);
-  useUsageSnapshot();
 
   useEffect(() => preloadScreens(), []);
   const forTeam = shell || !layoutKnown;
@@ -499,11 +478,8 @@ function Shell({ viewer }: { viewer: WelcomeViewer | null }) {
     <HomeLine />
   </>;
   const strips = <>
-    <UpdateBanner sidebarIndicator={framed || sidebarShown} />
     {shell ? <TeamStrip>{lines}</TeamStrip> : lines}
-    <LazyAppNotices quiet={paletteOpen || Boolean(skillsFinder) || drawerOpen || Boolean(localVmWorkspaceBotId)} viewer={viewer} />
     <CliLoginCard />
-    <LazyCliUpdateCorner />
     <ExtensionLoginCard />
   </>;
   if (!layoutKnown) return <div data-look="app" aria-busy="true" className="h-full bg-app" />;
@@ -637,8 +613,6 @@ function Shell({ viewer }: { viewer: WelcomeViewer | null }) {
       </div>
       {appSettingsOpen && <SettingsModal />}
       {skillsFinder && <SkillsFinderPage backRef={finderBack} initialBotId={skillsFinder.botId} />}
-      {cloudAddOpened.current && <CloudAddDialog />}
-      <CloudHowTo />
       {shell ? <LazyTeamFirstRun viewer={viewer} /> : <CloudSetup viewer={viewer} welcomeShown={welcomeOnScreen} />}
       <WelcomeKeeper viewer={viewer} />
       {pluginsOpen && !shell && (memberApps ? <MemberApps /> : <PluginsPanel />)}
@@ -675,38 +649,19 @@ function AppLoadSignal() {
   return null;
 }
 
-/** Tells this page's analytics what the server's privacy switches are, each time its settings arrive. */
-function ServerPrivacy() {
-  const { loaded, sent, offTheGrid, usageData, usageDataForcedBy, dailyCheckin } = useStoreSelector((s) => ({ loaded: s.config !== null, sent: Boolean(s.config?.privacy),
-    offTheGrid: s.config?.privacy?.offTheGrid === true, usageData: s.config?.privacy?.usageData !== false, usageDataForcedBy: s.config?.privacy?.usageDataForcedBy,
-    dailyCheckin: s.config?.privacy?.dailyCheckin !== false }), sameFields);
-  useEffect(() => {
-    if (loaded) serverPrivacyArrived(sent ? { offTheGrid, usageDataChoice: usageData, dailyCheckinChoice: dailyCheckin, usageData, dailyCheckin,
-      ...(usageDataForcedBy ? { usageDataForcedBy } : {}) } : undefined);
-  }, [loaded, sent, offTheGrid, usageData, usageDataForcedBy, dailyCheckin]);
-  return null;
-}
-
 function Application() {
-  useEffect(() => {
-    initAnalytics();
-  }, []);
   useEffect(followUnsentSender, []);
   const viewer = useWelcomeViewer();
   return (
     <DesktopCapabilitiesProvider>
       <StoreProvider>
         <AppLoadSignal />
-        <ServerPrivacy />
         <ThreadRefsProvider>
-          <CliUpdatesProvider>
-            <PageViewerContext value={viewer}><Shell viewer={viewer} /></PageViewerContext>
-          </CliUpdatesProvider>
+          <PageViewerContext value={viewer}><Shell viewer={viewer} /></PageViewerContext>
         </ThreadRefsProvider>
         <LazyWelcomeGate viewer={viewer} />
         <LazyMausBotWelcome viewer={viewer} />
         <NewBotNameHost />
-        <CloudTimeZoneSync viewer={viewer} />
         <LazyGuidedTour />
         <LiveCallHost />
         <LazyFirstConversationTour quiet={spotlightsQuiet(viewer)} />

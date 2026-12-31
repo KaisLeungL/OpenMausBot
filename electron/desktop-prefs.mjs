@@ -38,7 +38,6 @@ const LANGUAGE = /^(?:[a-z]{2,3}(?:-[a-z0-9]{2,8}){0,2})?$/i;
 const isLanguage = value => typeof value === "string" && value.length <= 24 && LANGUAGE.test(value);
 const CHAT_ID = /^[\w-]{1,128}$/;
 const INSTALL_ID = /^[A-Za-z0-9_-]{22,64}$/;
-const LOCAL_DAY = /^\d{4}-\d{2}-\d{2}$/;
 
 /** Security: a write that fails (a full disk, a kill mid-write) leaves the last whole record, analytics opt-out included.
  * A file another tool saved with a byte-order mark (Notepad on Windows) still reads. */
@@ -69,11 +68,7 @@ function parse(raw) {
     ? Object.fromEntries(Object.entries(record.quickAsks).flatMap(([server, chat]) => { const parsed = parseChat(chat); return parsed ? [[server, parsed]] : []; }))
     : {};
   // Security: with usage data off, its id is not kept, whatever the file says.
-  const analyticsOn = record.analytics !== false;
-  return { seen, ...(typeof record.analytics === "boolean" ? { analytics: record.analytics } : {}),
-    ...(analyticsOn && typeof record.analyticsId === "string" && INSTALL_ID.test(record.analyticsId) ? { analyticsId: record.analyticsId } : {}),
-    ...(typeof record.checkinId === "string" && INSTALL_ID.test(record.checkinId) ? { checkinId: record.checkinId } : {}),
-    ...(typeof record.activeDay === "string" && LOCAL_DAY.test(record.activeDay) ? { activeDay: record.activeDay } : {}),
+  return { seen,
     ...(isLanguage(record.language) ? { language: record.language } : {}),
     ...(typeof record.installId === "string" && INSTALL_ID.test(record.installId) ? { installId: record.installId } : {}),
     ...(updatesConsent ? { updatesConsent } : {}),
@@ -81,7 +76,6 @@ function parse(raw) {
     ...(isTalkKey(record.talkKey) ? { talkKey: record.talkKey } : {}),
     ...(typeof record.windowFrame === "boolean" ? { windowFrame: record.windowFrame } : {}),
     ...(isZoomStep(record.zoom) ? { zoom: record.zoom } : {}),
-    ...(typeof record.autoUpdates === "boolean" ? { autoUpdates: record.autoUpdates } : {}),
     ...(Object.keys(quickAsks).length ? { quickAsks } : {}) };
 }
 
@@ -119,49 +113,14 @@ export function createDesktopPrefs({ read, write }) {
         save({ ...saved, seen: [...fixed, ...keptAnnouncements([...saved.seen, id])] });
       }
     },
-    /** null until a choice is saved. */
-    analytics: () => current().analytics ?? null,
-    /** Security: turning the switch off deletes the analytics id; turning it on again starts a new id. The daily
-     * check-in keeps its own id and day: it has a switch of its own. */
-    setAnalytics(enabled) {
-      const { analyticsId: _id, ...rest } = current();
-      save(enabled === true ? { ...current(), analytics: true } : { ...rest, analytics: false });
-    },
-    /**
-     * The one name usage analytics know this install by, from the app itself and from this computer's own page: random,
-     * made on first use, from nothing of the computer or the person, and nothing else's name (never `installId`).
-     * Security: null with the switch off, and none is made then.
-     */
-    analyticsId() {
-      const saved = current();
-      if (saved.analytics === false) return null;
-      if (saved.analyticsId) return saved.analyticsId;
-      const analyticsId = randomBytes(24).toString("base64url");
-      save({ ...saved, analyticsId });
-      return analyticsId;
-    },
-    /**
-     * The daily check-in's own name for this install (desktop-active.mjs): random, made on first use, from nothing of the
-     * computer or the person, and never the analytics id, so turning usage data off leaves it and the check-in alone.
-     */
-    checkinId() {
-      const saved = current();
-      if (saved.checkinId) return saved.checkinId;
-      const checkinId = randomBytes(24).toString("base64url");
-      save({ ...saved, checkinId });
-      return checkinId;
-    },
-    /** Security: the daily check-in turned off deletes its id and its day; turned on again, it starts a new id. */
-    forgetCheckin() {
-      const { checkinId, activeDay, ...rest } = current();
-      if (checkinId !== undefined || activeDay !== undefined) save(rest);
-    },
-    /** The last local day (YYYY-MM-DD) the app itself checked in; null before any. */
-    activeDay: () => current().activeDay ?? null,
-    setActiveDay(day) {
-      const saved = current();
-      if (typeof day === "string" && LOCAL_DAY.test(day) && saved.activeDay !== day) save({ ...saved, activeDay: day });
-    },
+    // 兼容旧页面的同步读取，永不分配、恢复或保存统计标识。
+    analytics: () => false,
+    setAnalytics() {},
+    analyticsId: () => null,
+    checkinId: () => null,
+    forgetCheckin() {},
+    activeDay: () => null,
+    setActiveDay() {},
     /** null until a language is picked; "" is a pick too: follow the system. */
     language: () => current().language ?? null,
     setLanguage(language) {
@@ -211,12 +170,8 @@ export function createDesktopPrefs({ read, write }) {
     setZoom(zoom) {
       if (isZoomStep(zoom) && current().zoom !== zoom) save({ ...current(), zoom });
     },
-    /** The app fetches and installs its updates by itself until the person turns it off (updater.mjs). */
-    autoUpdates: () => current().autoUpdates !== false,
-    setAutoUpdates(on) {
-      const autoUpdates = on !== false;
-      if ((current().autoUpdates !== false) !== autoUpdates) save({ ...current(), autoUpdates });
-    },
+    autoUpdates: () => false,
+    setAutoUpdates() {},
   };
 }
 
@@ -267,7 +222,7 @@ export function registerDesktopPrefs({ prefs: given, ipcMain, read, write, page,
     try { event.returnValue = page(event) === "local" && !silenced() ? store().analyticsId() : null; } catch { event.returnValue = null; }
   });
   ipcMain.handle("desktop-analytics:set", from("desktop-analytics:set", ["local"], (_, enabled) => {
-    store().setAnalytics(enabled === true);
+    store().setAnalytics(false);
     try { analyticsChosen(); } catch {}
   }));
   ipcMain.on("desktop-language:read", event => {

@@ -4,22 +4,12 @@ import { connectAiStep } from "./connect-ai-events";
 import { loadWaitingFor } from "./app-load";
 import { signInGateShown } from "./sign-in-gate";
 
-const ph = vi.hoisted(() => ({
-  captured: [] as Array<{ event: string; props: unknown }>,
-  module: () => ({
-    default: {
-      init: () => {},
-      has_opted_out_capturing: () => false,
-      opt_in_capturing: () => {},
-      opt_out_capturing: () => {},
-      register: () => {},
-      unregister: () => {},
-      capture: (event: string, props?: unknown) => void ph.captured.push({ event, props }),
-      identify: () => {},
-    },
-  }),
+const ph = vi.hoisted(() => ({ captured: [] as Array<{ event: string; props: unknown }> }));
+vi.mock("./analytics", () => ({
+  initAnalytics: async () => {},
+  analyticsSurface: () => globalThis.window?.ogb?.environments ? "local" : "server",
+  track: (event: string, props?: unknown) => { ph.captured.push({ event, props }); },
 }));
-vi.mock("posthog-js", () => ph.module());
 
 const store = new Map<string, string>();
 vi.stubGlobal("localStorage", {
@@ -34,10 +24,6 @@ const sent = (event: string) => ph.captured.filter((entry) => entry.event === ev
 beforeEach(async () => {
   store.clear();
   ph.captured = [];
-  const { analyticsOnboardingPassed, initAnalytics, serverPrivacyArrived } = await import("./analytics");
-  serverPrivacyArrived(undefined);
-  analyticsOnboardingPassed();
-  await initAnalytics();
 });
 
 describe("Connect an AI steps", () => {

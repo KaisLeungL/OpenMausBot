@@ -54,11 +54,15 @@ test("no session but the app window's may reach the server, in any spelling of t
       assert.equal(await request(viewer, `${scheme}://${host}:${SERVER_PORT}/api/bots`), true, `${scheme} ${host}`);
     }
   }
-  for (const url of [`http://127.0.0.1:6080/vnc.html`, "https://desktop.example/vnc.html", `http://10.0.0.5:${SERVER_PORT}/`, "data:text/html,x"]) {
+  for (const url of [`http://127.0.0.1:6080/vnc.html`, "data:text/html,x"]) {
     assert.equal(await request(viewer, url), false, url);
   }
   created(defaultSession);
-  assert.equal(defaultSession.hooks.request, undefined, "the app window's own session is never cancelled");
+  assert.equal(await request(defaultSession, "http://127.0.0.1:" + SERVER_PORT + "/api/bots"), false);
+  for (const url of ["https://desktop.example/vnc.html", "http://10.0.0.5:8799/"]) {
+    assert.equal(await request(viewer, url), true);
+    assert.equal(await request(defaultSession, url), true);
+  }
 });
 
 test("every session main creates gets the guard before it loads anything", () => {

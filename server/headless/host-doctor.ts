@@ -7,7 +7,7 @@ import { arch, cpus, release, totalmem } from "node:os";
 import { dirname, posix, resolve } from "node:path";
 
 import { defaultDataDir, type DataHomes } from "../data-dir.ts";
-import { PRODUCTION_CLOUD_ORIGIN } from "../devs-report-send.ts";
+import { PRODUCTION_CLOUD_ORIGIN } from "../cloud-signature.ts";
 import { SYSTEMD_UNIT_NAME } from "../service-unit.ts";
 import { EXIT, flag, usageError } from "./args.ts";
 import type { VerbContext, VerbOutcome } from "./context.ts";

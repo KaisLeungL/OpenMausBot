@@ -68,8 +68,6 @@ const ENTRY_POINTS = [
   "lending-memory.worker.ts",
   "pictures/small-picture-process.ts",
   "host/name-lookup-process.ts",
-  // Files' walks of many folders (cloud-sync-walk-thread.ts)
-  "cloud-sync-walk.worker.ts",
   // the `openmausbot` command
   "openmausbot.ts",
   "pair-cli.ts",
@@ -81,8 +79,6 @@ const ENTRY_POINTS = [
   "doctor-quick-check.worker.ts",
   // one run of a routine's script, in a thread of its own (routine-script.ts)
   "routine-script.worker.ts",
-  // a Cloud server's backup runs it in the home before it packs the volume (cloud-backup-stage.ts)
-  "cloud-backup-db-snapshot.ts",
   "platform-backup.ts",
   // the container image's entry point
   "server-launcher.ts",
@@ -112,17 +108,11 @@ const ENTRY_POINTS = [
   "bot-box/box-check.ts",
 ];
 
-// Single-file standalone entry points: copied to remote hosts (meetbot),
-// executed inside isolated sandboxes (box-bridge/box-probe), or run as root
-// with file-level trust checks (cloud-home-start).
+// 本机版仅保留隔离运行所需的独立入口。
 const STANDALONE_ENTRIES = [
-  // the OMB Cloud Pro home image's entry point
-  "cloud-home-start.ts",
   // the bot box (server/bot-box): the in-box bridge and the probe run inside a box
   "bot-box/box-bridge.ts",
   "bot-box/box-probe.ts",
-  // the meeting bot, copied to a cloud computer and run there with its own Node
-  "meetings/meetbot.ts",
 ];
 
 // Keep chunks at the root of dist-server so every import.meta.url lookup
@@ -175,66 +165,6 @@ await build({
   logLevel: "info",
   plugins: [serverLocalePlugin],
 });
-
-// `openmausbot serve --tunnel` spawns the connector guardian as its own
-// process, so it must exist as a file beside the server.
-await build({
-  entryPoints: [join(root, "electron", "managed-companion-guardian-main.mjs")],
-  bundle: true,
-  platform: "node",
-  target: "node20",
-  format: "esm",
-  outfile: join(outdir, "tunnel-guardian.js"),
-  ...MINIFY_OPTIONS,
-  allowOverwrite: true,
-  logLevel: "info",
-});
-
-// A Team Cloud serves this to the team's IT, who run it inside their own
-// network (server/network-connector-script.ts): one file, nothing to install.
-await build({
-  entryPoints: [join(root, "scripts", "network-connector.mjs")],
-  bundle: true,
-  platform: "node",
-  target: "node22",
-  format: "esm",
-  outfile: join(outdir, "network-connector.js"),
-  allowOverwrite: true,
-  logLevel: "info",
-});
-
-// Runs itself when executed directly, so it must never be inlined into another
-// entry.
-await build({
-  entryPoints: [join(root, "scripts", "prepare-cloudflared.mjs")],
-  bundle: true,
-  platform: "node",
-  target: "node20",
-  format: "esm",
-  outfile: join(outdir, "prepare-cloudflared.js"),
-  ...MINIFY_OPTIONS,
-  allowOverwrite: true,
-  logLevel: "info",
-});
-
-// The enterprise layer (enterprise/LICENSE; delete the folder for pure OSS).
-// Shipped bundled to dist-server/enterprise/server/index.js, where the server
-// finds it; its own license travels with it.
-if (existsSync(join(root, "enterprise", "server", "index.ts"))) {
-  await build({
-    entryPoints: [join(root, "enterprise", "server", "index.ts")],
-    bundle: true,
-    platform: "node",
-    target: "node20",
-    format: "esm",
-    outfile: join(outdir, "enterprise", "server", "index.js"),
-    ...MINIFY_OPTIONS,
-    allowOverwrite: true,
-    logLevel: "info",
-    plugins: [serverLocalePlugin, standsInForSources],
-  });
-  copyFileSync(join(root, "enterprise", "LICENSE"), join(outdir, "enterprise", "LICENSE"));
-}
 
 // The packaged desktop and the container launcher run this bootstrap to turn on Node's compile cache.
 // Copied, not bundled: esbuild would inline index.js into it.

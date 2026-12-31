@@ -15,8 +15,8 @@ import type { CliUpdates } from "../cli-updates.ts";
 import type { EngineUpdateRow } from "../engine-updates.ts";
 import type { RequestAuth } from "../request-auth.ts";
 import type { RestartBy, RestartHold } from "../restart-hold.ts";
-import { createServerUpdater, SERVER_UPDATE_DIR, SERVER_UPDATE_DIR_ENV, type ServerUpdater } from "../server-update.ts";
-import { createUpdateChecker, installKind, updateChannel, type UpdateCheck } from "../update-check.ts";
+import type { ServerUpdater } from "../server-update.ts";
+import { installKind, type UpdateCheck } from "../update-check.ts";
 import { PASS, type RouteHandler } from "./table.ts";
 
 export interface UpdateCheckRouteDeps {
@@ -111,11 +111,10 @@ export function createUpdateCheckRoutes(deps: UpdateCheckRouteDeps): RouteHandle
   };
 }
 
-/** A check for the setup doctor: an answer from the last few minutes or a new lookup, never a day-old one that could
- * call this version the newest. */
+/** 只报告本机构建信息，无下载地址、安装命令或网络查询。 */
 export function serverUpdateChecker(where: { desktopManaged: boolean; managed: boolean }): () => Promise<UpdateCheck> {
-  const check = createUpdateChecker({ current: serverVersion(), install: installKind({ ...where, serverRoot: SERVER_ROOT }), serverRoot: SERVER_ROOT, channel: updateChannel() });
-  return () => check({ fresh: true });
+  const install = installKind({ ...where, serverRoot: SERVER_ROOT });
+  return async () => ({ current: serverVersion(), install, available: false });
 }
 
 /** Both routes' parts for this server: one shared check, and the button where the install has one. */
@@ -130,12 +129,5 @@ export function updateRouteDeps(where: {
   clis?: CliUpdates;
   hold?: RestartHold;
 }): UpdateCheckRouteDeps {
-  const install = installKind({ ...where, serverRoot: SERVER_ROOT });
-  const channel = updateChannel();
-  const check = createUpdateChecker({ current: serverVersion(), install, serverRoot: SERVER_ROOT, channel });
-  const dir = process.env[SERVER_UPDATE_DIR_ENV]?.trim() || (install === "docker" ? SERVER_UPDATE_DIR : undefined);
-  const server = createServerUpdater({ dir, dataDir: where.dataDir, install, serverRoot: SERVER_ROOT, version: serverVersion(), check, activeTurns: where.activeTurns, followsStable: channel === "stable" });
-  const engines = where.engines ? { ...where.engines, activeTurns: where.activeTurns, desktopManaged: where.desktopManaged } : undefined;
-  const clis = where.managed ? undefined : where.clis;
-  return { check, server, actor: where.actor, ...(engines ? { engines } : {}), ...(clis ? { clis } : {}), ...(where.hold ? { hold: where.hold } : {}) };
+  return { check: serverUpdateChecker(where), ...(where.hold ? { hold: where.hold } : {}) };
 }

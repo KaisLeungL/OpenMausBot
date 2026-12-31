@@ -54,12 +54,12 @@ it("tells a signed-out visitor of an unnamed server no host name, version or OS"
 
 const IN_TERMINAL = "Enter the code shown in the terminal where MausBot is running.", FROM_SERVER = "Enter the pairing code from the server.";
 it.each([
-  ["openmausbot, or serve with a way in, in a terminal", { selfUpdate: "operator", install: "npx", terminalStart: true }, "http://127.0.0.1:8799", IN_TERMINAL, "On the server, run npx openmausbot pair"],
-  ["the same on another port", { selfUpdate: "operator", install: "npx", terminalStart: true }, "http://127.0.0.1:9100", IN_TERMINAL, "run npx openmausbot pair --port 9100"],
-  ["the same, opened from another computer", { selfUpdate: "operator", install: "npx", terminalStart: true }, "http://192.168.1.20:9100", FROM_SERVER, "run npx openmausbot pair --port 9100"],
-  ["the same, through a proxy whose port is not the server's", { selfUpdate: "operator", install: "npx", terminalStart: true }, "https://maus.example.com:8443", FROM_SERVER, "On the server, run npx openmausbot pair"],
-  ["serve with no way in, serve --no-pair or a service", { selfUpdate: "operator", install: "npx" }, "http://127.0.0.1:9100", FROM_SERVER, "run npx openmausbot pair --port 9100"],
-  ["a checkout", { selfUpdate: "operator", install: "source" }, "http://127.0.0.1:8799", FROM_SERVER, "run pnpm omb pair"],
+  ["openmausbot, or serve with a way in, in a terminal", { selfUpdate: "operator", install: "npx", terminalStart: true }, "http://127.0.0.1:8799", IN_TERMINAL, "On the server, run node dist-server/pair-cli.js"],
+  ["the same on another port", { selfUpdate: "operator", install: "npx", terminalStart: true }, "http://127.0.0.1:9100", IN_TERMINAL, "run node dist-server/pair-cli.js --port 9100"],
+  ["the same, opened from another computer", { selfUpdate: "operator", install: "npx", terminalStart: true }, "http://192.168.1.20:9100", FROM_SERVER, "run node dist-server/pair-cli.js --port 9100"],
+  ["the same, through a proxy whose port is not the server's", { selfUpdate: "operator", install: "npx", terminalStart: true }, "https://maus.example.com:8443", FROM_SERVER, "On the server, run node dist-server/pair-cli.js"],
+  ["serve with no way in, serve --no-pair or a service", { selfUpdate: "operator", install: "npx" }, "http://127.0.0.1:9100", FROM_SERVER, "run node dist-server/pair-cli.js --port 9100"],
+  ["a checkout", { selfUpdate: "operator", install: "source" }, "http://127.0.0.1:8799", FROM_SERVER, "run node dist-server/pair-cli.js"],
   ["Docker Compose", { selfUpdate: "operator", install: "docker" }, "http://localhost:8080", FROM_SERVER, "run docker compose exec omb openmausbot pair"],
   ["the Podman service", { selfUpdate: "operator", install: "podman-service" }, "http://127.0.0.1:9100", FROM_SERVER, "run podman exec -it openmausbot openmausbot pair"],
   ["the desktop app", { selfUpdate: "desktop-managed" }, "http://127.0.0.1:8799", FROM_SERVER, "make one in Settings → Devices."],
